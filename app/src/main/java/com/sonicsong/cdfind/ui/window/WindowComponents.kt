@@ -26,7 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun EmptyWindow(title: String, message: String, action: String) {
+fun EmptyWindow(title: String, message: String, action: String, onAction: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -36,7 +36,7 @@ fun EmptyWindow(title: String, message: String, action: String) {
         Spacer(Modifier.height(8.dp))
         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
-        Button(onClick = { }) { Text(action) }
+        Button(onClick = onAction) { Text(action) }
     }
 }
 
