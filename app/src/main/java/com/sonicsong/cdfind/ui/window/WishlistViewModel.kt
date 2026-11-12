@@ -8,7 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.sonicsong.cdfind.CdfindApplication
 import com.sonicsong.cdfind.data.AlbumDraft
 import com.sonicsong.cdfind.data.ManualAlbumSource
-import com.sonicsong.cdfind.data.WishlistRepository
+import com.sonicsong.cdfind.data.repository.WishlistRepository
 import com.sonicsong.cdfind.data.local.WishlistAlbum
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

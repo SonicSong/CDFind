@@ -1,39 +1,310 @@
 package com.sonicsong.cdfind.ui.window
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sonicsong.cdfind.data.AlbumDraft
+import java.util.UUID
 
 @Composable
 fun CollectionWindow() {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Text(
-                text = "Your music, in one place",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Albums you own will appear here. Add your first one by searching MusicBrainz.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    val collectionViewModel: CollectionViewModel = viewModel()
+    val collection by collectionViewModel.collection.collectAsState()
+    var searchQuery by remember { mutableStateOf("") }
+    var showManualEntry by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var menuEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.CollectionAlbum?>(null) }
+    var editEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.CollectionAlbum?>(null) }
+    var deleteEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.CollectionAlbum?>(null) }
+
+    val filteredCollection = remember(collection, searchQuery) {
+        val query = searchQuery.trim()
+        if (query.isBlank()) collection else collection.filter {
+            it.title.contains(query, ignoreCase = true) ||
+                it.artist.contains(query, ignoreCase = true)
         }
-        item { SummaryCard(title = "Collection", value = "0 albums", detail = "No albums added yet") }
-        item { EmptyActionCard("Start building your collection") }
     }
+
+    Scaffold(
+        floatingActionButton = {
+            FloatingActionButton(onClick = { showManualEntry = true }) {
+                Text("+")
+            }
+        }
+    ) { contentPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(contentPadding),
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Text(
+                    "Your music, in one place",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Albums you own will appear here.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            item {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Search collection") },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Search, contentDescription = null)
+                    },
+                    singleLine = true
+                )
+            }
+            if (collection.isEmpty()) {
+                item {
+                    SummaryCard("Collection", "0 albums", "No albums added yet")
+                }
+                item { EmptyActionCard("Start building your collection") }
+            } else if (filteredCollection.isEmpty()) {
+                item {
+                    Text(
+                        "No albums match \"$searchQuery\".",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                item {
+                    Text(
+                        "${filteredCollection.size} of ${collection.size} albums",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                items(filteredCollection, key = { it.collectionId }) { album ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(album.title, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    album.artist,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (album.year.isNotBlank()) {
+                                    Text(
+                                        album.year,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    "${album.format} • ${album.condition}",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Box {
+                                androidx.compose.material3.IconButton(
+                                    onClick = { menuEntry = album }
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.MoreVert,
+                                        contentDescription = "Entry actions"
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = menuEntry?.collectionId == album.collectionId,
+                                    onDismissRequest = { menuEntry = null }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Edit") },
+                                        onClick = {
+                                            editEntry = album
+                                            menuEntry = null
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Delete") },
+                                        onClick = {
+                                            deleteEntry = album
+                                            menuEntry = null
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showManualEntry) {
+        ManualCollectionDialog(
+            onDismiss = { showManualEntry = false },
+            onSave = { draft, format, condition ->
+                collectionViewModel.addManualAlbum(
+                    draft,
+                    format,
+                    condition
+                ) { errorMessage = it.message }
+                showManualEntry = false
+            }
+        )
+    }
+
+    errorMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { errorMessage = null },
+            confirmButton = {
+                Button(onClick = { errorMessage = null }) { Text("OK") }
+            },
+            title = { Text("Could not save album") },
+            text = { Text(message ?: "Unknown database error") }
+        )
+    }
+
+    editEntry?.let { entry ->
+        EditCollectionDialog(
+            entry = entry,
+            onDismiss = { editEntry = null },
+            onSave = { title, artist, format, condition ->
+                collectionViewModel.updateAlbum(
+                    entry, title, artist, format, condition
+                ) { errorMessage = it.message }
+                editEntry = null
+            }
+        )
+    }
+
+    deleteEntry?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { deleteEntry = null },
+            title = { Text("Delete collection entry?") },
+            text = { Text("Remove ${entry.title} from your collection?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        collectionViewModel.deleteAlbum(entry) { errorMessage = it.message }
+                        deleteEntry = null
+                    }
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                Button(onClick = { deleteEntry = null }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ManualCollectionDialog(
+    onDismiss: () -> Unit,
+    onSave: (AlbumDraft, String, String) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var artist by remember { mutableStateOf("") }
+    var mbid by remember { mutableStateOf("") }
+    var format by remember { mutableStateOf("") }
+    var condition by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add album to collection") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(title, { title = it }, label = { Text("Album title") })
+                OutlinedTextField(artist, { artist = it }, label = { Text("Artist") })
+                OutlinedTextField(format, { format = it }, label = { Text("Format") })
+                OutlinedTextField(condition, { condition = it }, label = { Text("Condition") })
+                OutlinedTextField(mbid, { mbid = it }, label = { Text("MusicBrainz ID (optional)") })
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(
+                        AlbumDraft(
+                            mbid.ifBlank { "manual-${UUID.randomUUID()}" },
+                            title.trim(),
+                            artist.trim()
+                        ),
+                        format.trim(),
+                        condition.trim()
+                    )
+                },
+                enabled = title.isNotBlank() &&
+                    artist.isNotBlank() &&
+                    format.isNotBlank() &&
+                    condition.isNotBlank()
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = { Button(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun EditCollectionDialog(
+    entry: com.sonicsong.cdfind.data.local.CollectionAlbum,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, String) -> Unit
+) {
+    var title by remember(entry) { mutableStateOf(entry.title) }
+    var artist by remember(entry) { mutableStateOf(entry.artist) }
+    var format by remember(entry) { mutableStateOf(entry.format) }
+    var condition by remember(entry) { mutableStateOf(entry.condition) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit collection entry") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(title, { title = it }, label = { Text("Album title") })
+                OutlinedTextField(artist, { artist = it }, label = { Text("Artist") })
+                OutlinedTextField(format, { format = it }, label = { Text("Format") })
+                OutlinedTextField(condition, { condition = it }, label = { Text("Condition") })
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(title.trim(), artist.trim(), format.trim(), condition.trim()) },
+                enabled = title.isNotBlank() &&
+                    artist.isNotBlank() &&
+                    format.isNotBlank() &&
+                    condition.isNotBlank()
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = { Button(onClick = onDismiss) { Text("Cancel") } }
+    )
 }

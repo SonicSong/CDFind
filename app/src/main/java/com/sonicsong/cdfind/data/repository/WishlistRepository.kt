@@ -1,8 +1,9 @@
-package com.sonicsong.cdfind.data
+package com.sonicsong.cdfind.data.repository
 
+import com.sonicsong.cdfind.data.AlbumDraft
+import com.sonicsong.cdfind.data.AlbumSource
 import com.sonicsong.cdfind.data.local.Album
 import com.sonicsong.cdfind.data.local.CdfDatabase
-import com.sonicsong.cdfind.data.local.WishlistAlbum
 import com.sonicsong.cdfind.data.local.WishlistEntry
 import java.time.Instant
 

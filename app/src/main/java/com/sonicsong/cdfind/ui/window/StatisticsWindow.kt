@@ -10,12 +10,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
 fun StatisticsWindow() {
+    val statisticsViewModel: StatisticsViewModel = viewModel()
+    val collectionCount by statisticsViewModel.collectionCount.collectAsState()
+    val wishlistCount by statisticsViewModel.wishlistCount.collectAsState()
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
@@ -28,8 +35,18 @@ fun StatisticsWindow() {
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SummaryCard("Albums", "0", "in collection", Modifier.weight(1f))
-                SummaryCard("Wishlist", "0", "to discover", Modifier.weight(1f))
+                SummaryCard(
+                    "Albums",
+                    collectionCount.toString(),
+                    "in collection",
+                    Modifier.weight(1f)
+                )
+                SummaryCard(
+                    "Wishlist",
+                    wishlistCount.toString(),
+                    "to discover",
+                    Modifier.weight(1f)
+                )
             }
         }
         item { FeatureHint("Coming soon", "Breakdowns by format, artist, and decade will be shown here.") }

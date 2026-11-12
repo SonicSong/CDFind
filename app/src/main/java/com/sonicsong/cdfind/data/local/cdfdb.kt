@@ -125,6 +125,19 @@ data class WishlistAlbum(
     val addedAt: String
 )
 
+data class CollectionAlbum(
+    val collectionId: Int,
+    val albumId: Int,
+    val title: String,
+    val artist: String,
+    val year: String,
+    val format: String,
+    val condition: String,
+    val rating: Int,
+    val notes: String,
+    val addedAt: String
+)
+
 @Dao
 interface AlbumDao {
     @Query("SELECT * FROM Album")
@@ -178,6 +191,23 @@ interface CollectionEntryDao {
     @Query("SELECT * FROM CollectionEntry")
     fun observeCollection(): Flow<List<CollectionEntry>>
 
+    @Query("SELECT COUNT(*) FROM CollectionEntry")
+    fun observeCollectionCount(): Flow<Int>
+
+    @Query(
+        """
+        SELECT c.collectionId, c.albumId, a.title, a.artist, a.year,
+               c.format, c.condition, c.rating, c.notes, c.addedAt
+        FROM CollectionEntry AS c
+        INNER JOIN Album AS a ON a.id = c.albumId
+        ORDER BY c.addedAt DESC
+        """
+    )
+    fun observeCollectionAlbums(): Flow<List<CollectionAlbum>>
+
+    @Query("SELECT COALESCE(MAX(collectionId), 0) + 1 FROM CollectionEntry")
+    suspend fun nextId(): Int
+
     @Query("SELECT * FROM CollectionEntry WHERE collectionId = :id")
     suspend fun getCollection(id: Int): CollectionEntry?
 
@@ -198,6 +228,9 @@ interface CollectionEntryDao {
 interface WishlistEntryDao {
     @Query("SELECT * FROM WishlistEntry")
     fun observeWishlist(): Flow<List<WishlistEntry>>
+
+    @Query("SELECT COUNT(*) FROM WishlistEntry")
+    fun observeWishlistCount(): Flow<Int>
 
     @Query(
         """
