@@ -1,5 +1,7 @@
 package com.sonicsong.cdfind.data.remote
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import com.sonicsong.cdfind.data.AlbumDraft
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -22,6 +24,7 @@ class MusicBrainzApi {
         private const val USER_AGENT = "CDFind/1.0 (contact: https://github.com/SonicSong/CDFind)"
     }
 
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     suspend fun search(query: String, type: SearchType = SearchType.ALBUM, limit: Int = 25): List<AlbumDraft> = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return@withContext emptyList()
