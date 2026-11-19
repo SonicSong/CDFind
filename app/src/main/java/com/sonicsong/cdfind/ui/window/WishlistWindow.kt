@@ -42,6 +42,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sonicsong.cdfind.data.AlbumDraft
 import java.util.UUID
 
+// TODO: Add wishlist search
+
 @Composable
 fun WishlistWindow() {
     val wishlistViewModel: WishlistViewModel = viewModel()
@@ -74,12 +76,12 @@ fun WishlistWindow() {
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
-                    Text(
-                        "Wishlist",
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                }
+//                item {
+//                    Text(
+//                        "Wishlist",
+//                        style = MaterialTheme.typography.headlineSmall
+//                    )
+//                }
                 items(wishlist, key = { "wishlist-${it.wishlistId}" }) { item ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Row(

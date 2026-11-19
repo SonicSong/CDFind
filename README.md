@@ -19,12 +19,12 @@ Pomysł wziął się z własnej potrzeby: kupując płytę, często nie pamięta
 
 ### MVP
 
-- [ ] Wyszukiwanie albumów w MusicBrainz (tytuł, artysta)
-- [ ] Szczegóły albumu: okładka, rok, wydawca, tracklista
-- [ ] Kolekcja i wishlista (osobne listy, ten sam model albumu)
-- [ ] Przeniesienie albumu z wishlisty do kolekcji ("kupione")
-- [ ] Lokalna baza (Room), działanie offline po zapisaniu albumu
-- [ ] Edycja wpisu: format nośnika, stan, ocena, notatka
+- [x] Wyszukiwanie albumów w MusicBrainz (tytuł, artysta)
+- [x] Szczegóły albumu: okładka, rok, wydawca, tracklista
+- [x] Kolekcja i wishlista (osobne listy, ten sam model albumu)
+- [x] Przeniesienie albumu z wishlisty do kolekcji ("kupione")
+- [x] Lokalna baza (Room), działanie offline po zapisaniu albumu
+- [x] Edycja wpisu: format nośnika, stan, ocena, notatka
 
 ### Planowane
 
