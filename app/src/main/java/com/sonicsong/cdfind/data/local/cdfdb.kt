@@ -117,6 +117,7 @@ data class WishlistAlbum(
     val wishlistId: Int,
     val albumId: Int,
     val title: String,
+    val coverImage: String,
     val artist: String,
     val year: String,
     val priority: Int,
@@ -129,6 +130,7 @@ data class CollectionAlbum(
     val collectionId: Int,
     val albumId: Int,
     val title: String,
+    val coverImage: String,
     val artist: String,
     val year: String,
     val format: String,
@@ -196,7 +198,7 @@ interface CollectionEntryDao {
 
     @Query(
         """
-        SELECT c.collectionId, c.albumId, a.title, a.artist, a.year,
+        SELECT c.collectionId, c.albumId, a.title, a.coverImage, a.artist, a.year,
                c.format, c.condition, c.rating, c.notes, c.addedAt
         FROM CollectionEntry AS c
         INNER JOIN Album AS a ON a.id = c.albumId
@@ -234,7 +236,7 @@ interface WishlistEntryDao {
 
     @Query(
         """
-        SELECT w.wishlistId, w.albumId, a.title, a.artist, a.year,
+        SELECT w.wishlistId, w.albumId, a.title, a.coverImage, a.artist, a.year,
                w.priority, w.targetPrice, w.notes, w.addedAt
         FROM WishlistEntry AS w
         INNER JOIN Album AS a ON a.id = w.albumId

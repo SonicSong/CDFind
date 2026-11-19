@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -110,9 +112,11 @@ fun CollectionWindow() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                items(filteredCollection, key = { it.collectionId }) { album ->
+                items(filteredCollection, key = { "collection-${it.collectionId}" }) { album ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.padding(16.dp)) {
+                            CoverThumbnail(album.coverImage, album.title)
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(album.title, style = MaterialTheme.typography.titleMedium)
                                 Text(

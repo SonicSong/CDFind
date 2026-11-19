@@ -1,9 +1,12 @@
 package com.sonicsong.cdfind.ui.window
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,11 +18,20 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Slider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,6 +48,9 @@ fun WishlistWindow() {
     val wishlist by wishlistViewModel.wishlist.collectAsState()
     var showManualEntry by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var menuEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.WishlistAlbum?>(null) }
+    var moveEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.WishlistAlbum?>(null) }
+    var deleteEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.WishlistAlbum?>(null) }
 
     Scaffold(
         floatingActionButton = {
@@ -65,12 +80,14 @@ fun WishlistWindow() {
                         style = MaterialTheme.typography.headlineSmall
                     )
                 }
-                items(wishlist, key = { it.wishlistId }) { item ->
+                items(wishlist, key = { "wishlist-${it.wishlistId}" }) { item ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            CoverThumbnail(item.coverImage, item.title)
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     item.title,
@@ -87,11 +104,63 @@ fun WishlistWindow() {
                                     )
                                 }
                             }
+                            Box {
+                                IconButton(onClick = { menuEntry = item }) {
+                                    Icon(Icons.Outlined.MoreVert, contentDescription = "Wishlist entry actions")
+                                }
+                                DropdownMenu(
+                                    expanded = menuEntry?.wishlistId == item.wishlistId,
+                                    onDismissRequest = { menuEntry = null }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Move to collection") },
+                                        onClick = {
+                                            moveEntry = item
+                                            menuEntry = null
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Remove") },
+                                        onClick = {
+                                            deleteEntry = item
+                                            menuEntry = null
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    moveEntry?.let { entry ->
+        MoveWishlistDialog(
+            entry = entry,
+            onDismiss = { moveEntry = null },
+            onMove = { format, condition, rating ->
+                wishlistViewModel.moveToCollection(entry, format, condition, rating) {
+                    errorMessage = it.message
+                }
+                moveEntry = null
+            }
+        )
+    }
+
+    deleteEntry?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { deleteEntry = null },
+            title = { Text("Remove wishlist entry?") },
+            text = { Text("Remove ${entry.title} from your wishlist?") },
+            confirmButton = {
+                Button(onClick = {
+                    wishlistViewModel.deleteAlbum(entry) { errorMessage = it.message }
+                    deleteEntry = null
+                }) { Text("Remove") }
+            },
+            dismissButton = { Button(onClick = { deleteEntry = null }) { Text("Cancel") } }
+        )
     }
 
     if (showManualEntry) {
@@ -114,6 +183,55 @@ fun WishlistWindow() {
             text = { Text(message ?: "Unknown database error") }
         )
     }
+}
+
+@Composable
+private fun MoveWishlistDialog(
+    entry: com.sonicsong.cdfind.data.local.WishlistAlbum,
+    onDismiss: () -> Unit,
+    onMove: (String, String, Int) -> Unit
+) {
+    var format by remember(entry) { mutableStateOf("CD") }
+    var condition by remember(entry) { mutableStateOf("Good") }
+    var rating by remember(entry) { mutableFloatStateOf(0f) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Move ${entry.title} to collection") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Format", style = MaterialTheme.typography.labelLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(listOf("CD", "Vinyl"), listOf("Cassette", "Digital")).forEach { rowItems ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowItems.forEach {
+                                FilterChip(selected = format == it, onClick = { format = it }, label = { Text(it) })
+                            }
+                        }
+                    }
+                }
+                Text("Condition", style = MaterialTheme.typography.labelLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(listOf("Mint", "Excellent", "Good"), listOf("Fair", "Poor")).forEach { rowItems ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowItems.forEach {
+                                FilterChip(selected = condition == it, onClick = { condition = it }, label = { Text(it) })
+                            }
+                        }
+                    }
+                }
+                Text("Rating: ${rating.toInt()} / 5")
+                Slider(
+                    value = rating,
+                    onValueChange = { rating = it },
+                    valueRange = 0f..5f,
+                    steps = 4
+                )
+            }
+        },
+        confirmButton = { Button(onClick = { onMove(format, condition, rating.toInt()) }) { Text("Move") } },
+        dismissButton = { Button(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @Composable

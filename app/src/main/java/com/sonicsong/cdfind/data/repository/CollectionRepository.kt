@@ -18,7 +18,8 @@ class CollectionRepository(
     suspend fun addToCollection(
         draft: AlbumDraft,
         format: String,
-        condition: String
+        condition: String,
+        rating: Int = 0
     ) {
         val album = albumSource.createAlbum(draft)
         val existingAlbum = database.albumDao().getAlbumByMbid(album.mbid)
@@ -38,6 +39,13 @@ class CollectionRepository(
                     barcode = album.barcode
                 )
             )
+        } else if (existingAlbum.coverImage.isBlank() && album.coverImage.isNotBlank()) {
+            database.albumDao().upsert(
+                existingAlbum.copy(
+                    coverUrl = existingAlbum.coverUrl.ifBlank { album.coverUrl },
+                    coverImage = album.coverImage
+                )
+            )
         }
 
         database.collectionEntryDao().insert(
@@ -46,7 +54,7 @@ class CollectionRepository(
                 albumId = albumId,
                 format = format,
                 condition = condition,
-                rating = 0,
+                rating = rating.coerceIn(0, 5),
                 notes = "",
                 addedAt = Instant.now().toString()
             )

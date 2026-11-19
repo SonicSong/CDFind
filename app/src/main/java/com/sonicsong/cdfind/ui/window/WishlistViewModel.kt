@@ -7,7 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sonicsong.cdfind.CdfindApplication
 import com.sonicsong.cdfind.data.AlbumDraft
-import com.sonicsong.cdfind.data.ManualAlbumSource
+import com.sonicsong.cdfind.data.MusicBrainzAlbumSource
 import com.sonicsong.cdfind.data.repository.WishlistRepository
 import com.sonicsong.cdfind.data.local.WishlistAlbum
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 class WishlistViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = WishlistRepository(
         (application as CdfindApplication).database,
-        ManualAlbumSource()
+        MusicBrainzAlbumSource()
     )
 
     val wishlist: StateFlow<List<WishlistAlbum>> = repository.wishlist.stateIn(
@@ -30,6 +30,25 @@ class WishlistViewModel(application: Application) : AndroidViewModel(application
     fun addManualAlbum(draft: AlbumDraft, onError: (Throwable) -> Unit) {
         viewModelScope.launch {
             runCatching { repository.addToWishlist(draft) }
+                .onFailure(onError)
+        }
+    }
+
+    fun deleteAlbum(entry: WishlistAlbum, onError: (Throwable) -> Unit) {
+        viewModelScope.launch {
+            runCatching { repository.deleteFromWishlist(entry) }.onFailure(onError)
+        }
+    }
+
+    fun moveToCollection(
+        entry: WishlistAlbum,
+        format: String,
+        condition: String,
+        rating: Int,
+        onError: (Throwable) -> Unit
+    ) {
+        viewModelScope.launch {
+            runCatching { repository.moveToCollection(entry, format, condition, rating) }
                 .onFailure(onError)
         }
     }
