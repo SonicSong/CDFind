@@ -1,12 +1,15 @@
 package com.sonicsong.cdfind.ui.window
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +23,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun StatisticsWindow() {
     val statisticsViewModel: StatisticsViewModel = viewModel()
-    val collectionCount by statisticsViewModel.collectionCount.collectAsState()
+    val collectionStatistics by statisticsViewModel.collectionStatistics.collectAsState()
     val wishlistCount by statisticsViewModel.wishlistCount.collectAsState()
 
     LazyColumn(
@@ -37,7 +40,7 @@ fun StatisticsWindow() {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SummaryCard(
                     "Albums",
-                    collectionCount.toString(),
+                    collectionStatistics.albumCount.toString(),
                     "in collection",
                     Modifier.weight(1f)
                 )
@@ -49,6 +52,37 @@ fun StatisticsWindow() {
                 )
             }
         }
-        item { FeatureHint("Coming soon", "Breakdowns by format, artist, and decade will be shown here.") }
+        item { StatisticsBreakdown("Formats", collectionStatistics.formatCounts) }
+        item {
+            StatisticsBreakdown(
+                "Artists (${collectionStatistics.artistCounts.size})",
+                collectionStatistics.artistCounts
+            )
+        }
+        item { StatisticsBreakdown("Decades", collectionStatistics.decadeCounts) }
+    }
+}
+
+@Composable
+private fun StatisticsBreakdown(title: String, counts: Map<String, Int>) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (counts.isEmpty()) {
+                Text("No data yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                counts.toList()
+                    .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+                    .forEach { (label, count) ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(label, modifier = Modifier.weight(1f))
+                            Text(count.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+            }
+        }
     }
 }

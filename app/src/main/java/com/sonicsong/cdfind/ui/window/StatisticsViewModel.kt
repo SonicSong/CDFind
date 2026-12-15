@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sonicsong.cdfind.CdfindApplication
+import com.sonicsong.cdfind.data.repository.CollectionStatistics
 import com.sonicsong.cdfind.data.repository.StatisticsRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,10 +17,10 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
         (application as CdfindApplication).database
     )
 
-    val collectionCount: StateFlow<Int> = repository.collectionCount.stateIn(
+    val collectionStatistics: StateFlow<CollectionStatistics> = repository.collectionStatistics.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        0
+        CollectionStatistics(0, emptyMap(), emptyMap(), emptyMap())
     )
 
     val wishlistCount: StateFlow<Int> = repository.wishlistCount.stateIn(

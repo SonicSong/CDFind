@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sonicsong.cdfind.CdfindApplication
@@ -43,14 +45,33 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         _isLoading.value = false
     }
 
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     fun search(query: String, type: MusicBrainzApi.SearchType) {
+        startSearch(query) { api.search(it, type) }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    fun searchCatalogNumber(query: String) {
+        startSearch(query) { api.searchByCatalogNumber(it) }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    fun searchBarcode(query: String) {
+        startSearch(query) { api.searchByBarcode(it) }
+    }
+
+    private fun startSearch(query: String, search: suspend (String) -> List<AlbumDraft>) {
         val requestGeneration = ++searchGeneration
         viewModelScope.launch {
-            executeSearch(query, type, requestGeneration)
+            executeSearch(query, requestGeneration, search)
         }
     }
 
-    private suspend fun executeSearch(query: String, type: MusicBrainzApi.SearchType, requestGeneration: Int) {
+    private suspend fun executeSearch(
+        query: String,
+        requestGeneration: Int,
+        search: suspend (String) -> List<AlbumDraft>
+    ) {
         if (!isOnline()) {
             _results.value = emptyList()
             _error.value = "No connection to the internet"
@@ -61,7 +82,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         _isLoading.value = true
         _error.value = null
         try {
-            val found = api.search(query, type)
+            val found = search(query)
             if (requestGeneration == searchGeneration) {
                 _results.value = found
             }

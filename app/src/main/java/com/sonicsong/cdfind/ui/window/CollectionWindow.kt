@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
@@ -20,15 +22,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sonicsong.cdfind.data.AlbumDraft
+import com.sonicsong.cdfind.data.releaseDecade
+import com.sonicsong.cdfind.data.releaseYear
 import java.util.UUID
 
 @Composable
@@ -44,17 +51,55 @@ fun CollectionWindow() {
     val collectionViewModel: CollectionViewModel = viewModel()
     val collection by collectionViewModel.collection.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
+    var selectedFormat by remember { mutableStateOf<String?>(null) }
+    var selectedDecade by remember { mutableStateOf<Int?>(null) }
+    var sortOrder by remember { mutableStateOf(AlbumSortOrder.TITLE) }
     var showManualEntry by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var menuEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.CollectionAlbum?>(null) }
     var editEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.CollectionAlbum?>(null) }
     var deleteEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.CollectionAlbum?>(null) }
 
-    val filteredCollection = remember(collection, searchQuery) {
+    val availableFormats = remember(collection) {
+        collection.map { it.format.ifBlank { "Unknown format" } }.distinct().sorted()
+    }
+    val availableDecades = remember(collection) {
+        collection.mapNotNull { releaseDecade(it.year) }.distinct().sortedDescending()
+    }
+    val filteredCollection = remember(
+        collection, searchQuery, selectedFormat, selectedDecade, sortOrder
+    ) {
         val query = searchQuery.trim()
-        if (query.isBlank()) collection else collection.filter {
-            it.title.contains(query, ignoreCase = true) ||
-                it.artist.contains(query, ignoreCase = true)
+        val matches = collection.filter { album ->
+            (query.isBlank() ||
+                album.title.contains(query, ignoreCase = true) ||
+                album.artist.contains(query, ignoreCase = true) ||
+                album.year.contains(query, ignoreCase = true) ||
+                album.format.contains(query, ignoreCase = true)) &&
+                (selectedFormat == null || album.format.ifBlank { "Unknown format" } == selectedFormat) &&
+                (selectedDecade == null || releaseDecade(album.year) == selectedDecade)
+        }
+        when (sortOrder) {
+            AlbumSortOrder.TITLE -> matches.sortedBy { it.title.lowercase() }
+            AlbumSortOrder.ARTIST -> matches.sortedBy { it.artist.lowercase() }
+            AlbumSortOrder.NEWEST_YEAR -> matches.sortedWith(
+                compareByDescending<com.sonicsong.cdfind.data.local.CollectionAlbum> {
+                    releaseYear(it.year) ?: Int.MIN_VALUE
+                }.thenBy { it.title.lowercase() }
+            )
+            AlbumSortOrder.OLDEST_YEAR -> matches.sortedWith(
+                compareBy<com.sonicsong.cdfind.data.local.CollectionAlbum> {
+                    releaseYear(it.year) ?: Int.MAX_VALUE
+                }.thenBy { it.title.lowercase() }
+            )
+            AlbumSortOrder.HIGHEST_RATING -> matches.sortedWith(
+                compareByDescending<com.sonicsong.cdfind.data.local.CollectionAlbum> { it.rating }
+                    .thenBy { it.title.lowercase() }
+            )
+            AlbumSortOrder.LOWEST_RATING -> matches.sortedWith(
+                compareBy<com.sonicsong.cdfind.data.local.CollectionAlbum> { it.rating }
+                    .thenBy { it.title.lowercase() }
+            )
         }
     }
 
@@ -95,6 +140,51 @@ fun CollectionWindow() {
                     singleLine = true
                 )
             }
+            item {
+                AlbumSortSelector(sortOrder, includeRating = true) { sortOrder = it }
+            }
+            if (availableFormats.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedFormat == null,
+                            onClick = { selectedFormat = null },
+                            label = { Text("All formats") }
+                        )
+                        availableFormats.forEach { format ->
+                            FilterChip(
+                                selected = selectedFormat == format,
+                                onClick = { selectedFormat = format },
+                                label = { Text(format) }
+                            )
+                        }
+                    }
+                }
+            }
+            if (availableDecades.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedDecade == null,
+                            onClick = { selectedDecade = null },
+                            label = { Text("All decades") }
+                        )
+                        availableDecades.forEach { decade ->
+                            FilterChip(
+                                selected = selectedDecade == decade,
+                                onClick = { selectedDecade = decade },
+                                label = { Text("${decade}s") }
+                            )
+                        }
+                    }
+                }
+            }
             if (collection.isEmpty()) {
                 item {
                     SummaryCard("Collection", "0 albums", "No albums added yet")
@@ -103,7 +193,7 @@ fun CollectionWindow() {
             } else if (filteredCollection.isEmpty()) {
                 item {
                     Text(
-                        "No albums match \"$searchQuery\".",
+                        "No albums match the current search and filters.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -133,6 +223,10 @@ fun CollectionWindow() {
                                 }
                                 Text(
                                     "${album.format} • ${album.condition}",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "Rating: ${album.rating} / 5",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -201,9 +295,9 @@ fun CollectionWindow() {
         EditCollectionDialog(
             entry = entry,
             onDismiss = { editEntry = null },
-            onSave = { title, artist, format, condition ->
+            onSave = { title, artist, format, condition, rating ->
                 collectionViewModel.updateAlbum(
-                    entry, title, artist, format, condition
+                    entry, title, artist, format, condition, rating
                 ) { errorMessage = it.message }
                 editEntry = null
             }
@@ -282,12 +376,13 @@ private fun ManualCollectionDialog(
 private fun EditCollectionDialog(
     entry: com.sonicsong.cdfind.data.local.CollectionAlbum,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, String) -> Unit
+    onSave: (String, String, String, String, Int) -> Unit
 ) {
     var title by remember(entry) { mutableStateOf(entry.title) }
     var artist by remember(entry) { mutableStateOf(entry.artist) }
     var format by remember(entry) { mutableStateOf(entry.format) }
     var condition by remember(entry) { mutableStateOf(entry.condition) }
+    var rating by remember(entry) { mutableFloatStateOf(entry.rating.toFloat()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -298,11 +393,20 @@ private fun EditCollectionDialog(
                 OutlinedTextField(artist, { artist = it }, label = { Text("Artist") })
                 OutlinedTextField(format, { format = it }, label = { Text("Format") })
                 OutlinedTextField(condition, { condition = it }, label = { Text("Condition") })
+                Text("Rating: ${rating.toInt()} / 5")
+                Slider(
+                    value = rating,
+                    onValueChange = { rating = it },
+                    valueRange = 0f..5f,
+                    steps = 4
+                )
             }
         },
         confirmButton = {
             Button(
-                onClick = { onSave(title.trim(), artist.trim(), format.trim(), condition.trim()) },
+                onClick = {
+                    onSave(title.trim(), artist.trim(), format.trim(), condition.trim(), rating.toInt())
+                },
                 enabled = title.isNotBlank() &&
                     artist.isNotBlank() &&
                     format.isNotBlank() &&

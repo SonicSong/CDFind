@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -19,12 +21,13 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Slider
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -40,19 +43,52 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sonicsong.cdfind.data.AlbumDraft
+import com.sonicsong.cdfind.data.releaseDecade
+import com.sonicsong.cdfind.data.releaseYear
 import java.util.UUID
-
-// TODO: Add wishlist search
 
 @Composable
 fun WishlistWindow() {
     val wishlistViewModel: WishlistViewModel = viewModel()
     val wishlist by wishlistViewModel.wishlist.collectAsState()
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedDecade by remember { mutableStateOf<Int?>(null) }
+    var sortOrder by remember { mutableStateOf(AlbumSortOrder.TITLE) }
     var showManualEntry by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var menuEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.WishlistAlbum?>(null) }
     var moveEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.WishlistAlbum?>(null) }
     var deleteEntry by remember { mutableStateOf<com.sonicsong.cdfind.data.local.WishlistAlbum?>(null) }
+
+    val availableDecades = remember(wishlist) {
+        wishlist.mapNotNull { releaseDecade(it.year) }.distinct().sortedDescending()
+    }
+    val filteredWishlist = remember(wishlist, searchQuery, selectedDecade, sortOrder) {
+        val query = searchQuery.trim()
+        val matches = wishlist.filter { album ->
+            (query.isBlank() ||
+                album.title.contains(query, ignoreCase = true) ||
+                album.artist.contains(query, ignoreCase = true) ||
+                album.year.contains(query, ignoreCase = true)) &&
+                (selectedDecade == null || releaseDecade(album.year) == selectedDecade)
+        }
+        when (sortOrder) {
+            AlbumSortOrder.TITLE -> matches.sortedBy { it.title.lowercase() }
+            AlbumSortOrder.ARTIST -> matches.sortedBy { it.artist.lowercase() }
+            AlbumSortOrder.NEWEST_YEAR -> matches.sortedWith(
+                compareByDescending<com.sonicsong.cdfind.data.local.WishlistAlbum> {
+                    releaseYear(it.year) ?: Int.MIN_VALUE
+                }.thenBy { it.title.lowercase() }
+            )
+            AlbumSortOrder.OLDEST_YEAR -> matches.sortedWith(
+                compareBy<com.sonicsong.cdfind.data.local.WishlistAlbum> {
+                    releaseYear(it.year) ?: Int.MAX_VALUE
+                }.thenBy { it.title.lowercase() }
+            )
+            AlbumSortOrder.HIGHEST_RATING,
+            AlbumSortOrder.LOWEST_RATING -> matches
+        }
+    }
 
     Scaffold(
         floatingActionButton = {
@@ -76,13 +112,55 @@ fun WishlistWindow() {
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-//                item {
-//                    Text(
-//                        "Wishlist",
-//                        style = MaterialTheme.typography.headlineSmall
-//                    )
-//                }
-                items(wishlist, key = { "wishlist-${it.wishlistId}" }) { item ->
+                item {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Search wishlist") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        singleLine = true
+                    )
+                }
+                item {
+                    AlbumSortSelector(sortOrder) { sortOrder = it }
+                }
+                if (availableDecades.isNotEmpty()) {
+                    item {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = selectedDecade == null,
+                                onClick = { selectedDecade = null },
+                                label = { Text("All decades") }
+                            )
+                            availableDecades.forEach { decade ->
+                                FilterChip(
+                                    selected = selectedDecade == decade,
+                                    onClick = { selectedDecade = decade },
+                                    label = { Text("${decade}s") }
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    Text(
+                        "${filteredWishlist.size} of ${wishlist.size} albums",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (filteredWishlist.isEmpty()) {
+                    item {
+                        Text(
+                            "No albums match the current search and filters.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                items(filteredWishlist, key = { "wishlist-${it.wishlistId}" }) { item ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.padding(16.dp),

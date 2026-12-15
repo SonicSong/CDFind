@@ -140,6 +140,37 @@ data class CollectionAlbum(
     val addedAt: String
 )
 
+data class CollectionCsvRecord(
+    val mbid: String,
+    val title: String,
+    val artist: String,
+    val year: String,
+    val coverUrl: String,
+    val coverImage: String,
+    val label: String,
+    val barcode: String,
+    val format: String,
+    val condition: String,
+    val rating: Int,
+    val notes: String,
+    val addedAt: String
+)
+
+data class WishlistCsvRecord(
+    val mbid: String,
+    val title: String,
+    val artist: String,
+    val year: String,
+    val coverUrl: String,
+    val coverImage: String,
+    val label: String,
+    val barcode: String,
+    val priority: Int,
+    val targetPrice: Int,
+    val notes: String,
+    val addedAt: String
+)
+
 @Dao
 interface AlbumDao {
     @Query("SELECT * FROM Album")
@@ -207,6 +238,17 @@ interface CollectionEntryDao {
     )
     fun observeCollectionAlbums(): Flow<List<CollectionAlbum>>
 
+    @Query(
+        """
+        SELECT a.mbid, a.title, a.artist, a.year, a.coverUrl, a.coverImage, a.label, a.barcode,
+               c.format, c.condition, c.rating, c.notes, c.addedAt
+        FROM CollectionEntry AS c
+        INNER JOIN Album AS a ON a.id = c.albumId
+        ORDER BY c.addedAt DESC
+        """
+    )
+    suspend fun getCollectionCsvRecords(): List<CollectionCsvRecord>
+
     @Query("SELECT COALESCE(MAX(collectionId), 0) + 1 FROM CollectionEntry")
     suspend fun nextId(): Int
 
@@ -244,6 +286,17 @@ interface WishlistEntryDao {
         """
     )
     fun observeWishlistAlbums(): Flow<List<WishlistAlbum>>
+
+    @Query(
+        """
+        SELECT a.mbid, a.title, a.artist, a.year, a.coverUrl, a.coverImage, a.label, a.barcode,
+               w.priority, w.targetPrice, w.notes, w.addedAt
+        FROM WishlistEntry AS w
+        INNER JOIN Album AS a ON a.id = w.albumId
+        ORDER BY w.addedAt DESC
+        """
+    )
+    suspend fun getWishlistCsvRecords(): List<WishlistCsvRecord>
 
     @Query("SELECT * FROM WishlistEntry WHERE wishlistId = :id")
     suspend fun getWishlist(id: Int): WishlistEntry?

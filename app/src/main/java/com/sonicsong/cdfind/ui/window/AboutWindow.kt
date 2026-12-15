@@ -1,5 +1,7 @@
 package com.sonicsong.cdfind.ui.window
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,6 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 @Composable
@@ -35,6 +41,68 @@ fun AboutWindow() {
     val wishlist by viewModel.wishlist.collectAsState()
     var versionTapCount by remember { mutableIntStateOf(0) }
     var debugUnlocked by remember { mutableStateOf(false) }
+    var transferMessage by remember { mutableStateOf<String?>(null) }
+
+    val exportCollectionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        uri?.let {
+            transferMessage = "Exporting collection…"
+            viewModel.exportCollection(
+                it,
+                onComplete = { transferMessage = "Collection exported successfully." },
+                onError = { error ->
+                    transferMessage = "Could not export collection: ${error.message ?: "Unknown error"}"
+                }
+            )
+        }
+    }
+    val exportWishlistLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        uri?.let {
+            transferMessage = "Exporting wishlist…"
+            viewModel.exportWishlist(
+                it,
+                onComplete = { transferMessage = "Wishlist exported successfully." },
+                onError = { error ->
+                    transferMessage = "Could not export wishlist: ${error.message ?: "Unknown error"}"
+                }
+            )
+        }
+    }
+    val importCollectionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let {
+            transferMessage = "Importing collection…"
+            viewModel.importCollection(
+                it,
+                onComplete = { count ->
+                    transferMessage = "Imported $count records into Collection. Existing entries were kept."
+                },
+                onError = { error ->
+                    transferMessage = "Could not import collection: ${error.message ?: "Unknown error"}"
+                }
+            )
+        }
+    }
+    val importWishlistLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let {
+            transferMessage = "Importing wishlist…"
+            viewModel.importWishlist(
+                it,
+                onComplete = { count ->
+                    transferMessage = "Imported $count records into Wishlist. Existing entries were kept."
+                },
+                onError = { error ->
+                    transferMessage = "Could not import wishlist: ${error.message ?: "Unknown error"}"
+                }
+            )
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -56,6 +124,37 @@ fun AboutWindow() {
                 "Data sources",
                 "Album metadata will come from MusicBrainz and cover art from the Cover Art Archive."
             )
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Backup and restore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    "Collection and Wishlist use separate CSV files. Imports add entries and keep your existing data.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text("Collection", style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { exportCollectionLauncher.launch("cdfind-collection.csv") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Export Collection to CSV") }
+                    OutlinedButton(
+                        onClick = { importCollectionLauncher.launch(arrayOf("text/*", "application/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Import Collection from CSV") }
+                }
+                Text("Wishlist", style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { exportWishlistLauncher.launch("cdfind-wishlist.csv") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Export Wishlist to CSV") }
+                    OutlinedButton(
+                        onClick = { importWishlistLauncher.launch(arrayOf("text/*", "application/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Import Wishlist from CSV") }
+                }
+            }
         }
         item {
             Text(
@@ -91,6 +190,7 @@ fun AboutWindow() {
                         Text("label: ${album.label.ifBlank { "(empty)" }} | barcode: ${album.barcode.ifBlank { "(empty)" }}")
                     }
                 }
+
             }
             item { DebugTableTitle("Tracks (${tracks.size})") }
             if (tracks.isEmpty()) {
@@ -103,6 +203,7 @@ fun AboutWindow() {
                         Text("lengthMs: ${track.lengthMs}")
                     }
                 }
+
             }
             item { DebugTableTitle("Collection (${collection.size})") }
             if (collection.isEmpty()) {
@@ -116,6 +217,7 @@ fun AboutWindow() {
                         Text("addedAt: ${entry.addedAt}")
                     }
                 }
+
             }
             item { DebugTableTitle("Wishlist (${wishlist.size})") }
             if (wishlist.isEmpty()) {
@@ -130,7 +232,19 @@ fun AboutWindow() {
                     }
                 }
             }
+
         }
+    }
+
+    transferMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { transferMessage = null },
+            title = { Text("CSV transfer") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { transferMessage = null }) { Text("OK") }
+            }
+        )
     }
 }
 

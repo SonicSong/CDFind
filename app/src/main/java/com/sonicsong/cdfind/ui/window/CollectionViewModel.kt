@@ -43,11 +43,12 @@ class CollectionViewModel(application: Application) : AndroidViewModel(applicati
         artist: String,
         format: String,
         condition: String,
+        rating: Int,
         onError: (Throwable) -> Unit
     ) {
         viewModelScope.launch {
             runCatching {
-                repository.updateCollection(entry, title, artist, format, condition)
+                repository.updateCollection(entry, title, artist, format, condition, rating)
             }.onFailure(onError)
         }
     }

@@ -1,5 +1,8 @@
 package com.sonicsong.cdfind.ui.window
 
+import android.app.Activity
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,31 +24,45 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.sonicsong.cdfind.data.AlbumDraft
 import com.sonicsong.cdfind.data.remote.MusicBrainzApi
 
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 fun SearchWindow() {
     val searchViewModel: SearchViewModel = viewModel()
     val results by searchViewModel.results.collectAsState()
     val isLoading by searchViewModel.isLoading.collectAsState()
     val apiError by searchViewModel.error.collectAsState()
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
+    var catalogNumber by remember { mutableStateOf("") }
+    var barcode by remember { mutableStateOf("") }
+    var selectedTab by remember { mutableIntStateOf(0) }
     var searchType by remember { mutableStateOf(MusicBrainzApi.SearchType.ALBUM) }
+    var hasSearched by remember { mutableStateOf(false) }
+    var scannerError by remember { mutableStateOf<String?>(null) }
     var selectedAlbum by remember { mutableStateOf<AlbumDraft?>(null) }
     var saveError by remember { mutableStateOf<String?>(null) }
 
@@ -62,43 +79,171 @@ fun SearchWindow() {
             )
         }
         item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = {
-                    query = it
-                    searchViewModel.clearResults()
-                },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Album or artist") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                singleLine = true
-            )
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                FilterChip(
-                    selected = searchType == MusicBrainzApi.SearchType.ARTIST,
-                    onClick = { searchType = MusicBrainzApi.SearchType.ARTIST },
-                    label = { Text("Artist") }
-                )
-                FilterChip(
-                    selected = searchType == MusicBrainzApi.SearchType.ALBUM,
-                    onClick = { searchType = MusicBrainzApi.SearchType.ALBUM },
-                    label = { Text("Album") }
-                )
-                FilterChip(
-                    selected = searchType == MusicBrainzApi.SearchType.TRACK,
-                    onClick = { searchType = MusicBrainzApi.SearchType.TRACK },
-                    label = { Text("Track") }
-                )
+            PrimaryTabRow(selectedTabIndex = selectedTab) {
+                listOf("MusicBrainz", "Catalog no.", "Barcode").forEachIndexed { index, title ->
+                    Tab(
+                        selected = selectedTab == index,
+                        onClick = {
+                            selectedTab = index
+                            hasSearched = false
+                            scannerError = null
+                            searchViewModel.clearResults()
+                        },
+                        text = { Text(title) }
+                    )
+                }
             }
         }
-        item {
-            Button(
-                onClick = { searchViewModel.search(query, searchType) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = query.isNotBlank() && !isLoading
-            ) { Text("Search MusicBrainz") }
+        when (selectedTab) {
+            0 -> {
+                item {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = {
+                            query = it
+                            hasSearched = false
+                            searchViewModel.clearResults()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Album or artist") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        singleLine = true
+                    )
+                }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        FilterChip(
+                            selected = searchType == MusicBrainzApi.SearchType.ARTIST,
+                            onClick = {
+                                searchType = MusicBrainzApi.SearchType.ARTIST
+                                hasSearched = false
+                                searchViewModel.clearResults()
+                            },
+                            label = { Text("Artist") }
+                        )
+                        FilterChip(
+                            selected = searchType == MusicBrainzApi.SearchType.ALBUM,
+                            onClick = {
+                                searchType = MusicBrainzApi.SearchType.ALBUM
+                                hasSearched = false
+                                searchViewModel.clearResults()
+                            },
+                            label = { Text("Album") }
+                        )
+                        FilterChip(
+                            selected = searchType == MusicBrainzApi.SearchType.TRACK,
+                            onClick = {
+                                searchType = MusicBrainzApi.SearchType.TRACK
+                                hasSearched = false
+                                searchViewModel.clearResults()
+                            },
+                            label = { Text("Track") }
+                        )
+                    }
+                }
+                item {
+                    Button(
+                        onClick = {
+                            hasSearched = true
+                            searchViewModel.search(query, searchType)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = query.isNotBlank() && !isLoading
+                    ) { Text("Search MusicBrainz") }
+                }
+            }
+            1 -> {
+                item {
+                    OutlinedTextField(
+                        value = catalogNumber,
+                        onValueChange = {
+                            catalogNumber = it
+                            hasSearched = false
+                            searchViewModel.clearResults()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Catalog number") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        singleLine = true
+                    )
+                }
+                item {
+                    Button(
+                        onClick = {
+                            hasSearched = true
+                            searchViewModel.searchCatalogNumber(catalogNumber)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = catalogNumber.isNotBlank() && !isLoading
+                    ) { Text("Search catalog number") }
+                }
+            }
+            else -> {
+                item {
+                    OutlinedTextField(
+                        value = barcode,
+                        onValueChange = {
+                            barcode = it
+                            hasSearched = false
+                            searchViewModel.clearResults()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Barcode") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        singleLine = true
+                    )
+                }
+                item {
+                    Button(
+                        onClick = {
+                            hasSearched = true
+                            searchViewModel.searchBarcode(barcode)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = barcode.isNotBlank() && !isLoading
+                    ) { Text("Search barcode") }
+                }
+                item {
+                    Button(
+                        onClick = {
+                            scannerError = null
+                            val activity = context as? Activity
+                            if (activity == null) {
+                                scannerError = "Camera scanner is unavailable."
+                            } else {
+                                val options = GmsBarcodeScannerOptions.Builder()
+                                    .setBarcodeFormats(
+                                        Barcode.FORMAT_EAN_13,
+                                        Barcode.FORMAT_EAN_8,
+                                        Barcode.FORMAT_UPC_A,
+                                        Barcode.FORMAT_UPC_E
+                                    )
+                                    .build()
+                                GmsBarcodeScanning.getClient(activity, options)
+                                    .startScan()
+                                    .addOnSuccessListener { scanned ->
+                                        val value = scanned.rawValue
+                                        if (value.isNullOrBlank()) {
+                                            scannerError = "No barcode was read. Try scanning again."
+                                        } else {
+                                            barcode = value
+                                            hasSearched = true
+                                            searchViewModel.searchBarcode(value)
+                                        }
+                                    }
+                                    .addOnFailureListener { error ->
+                                        scannerError = error.localizedMessage ?: "Could not scan the barcode."
+                                    }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isLoading
+                    ) { Text("Scan with camera") }
+                }
+                scannerError?.let { message ->
+                    item { Text(message, color = MaterialTheme.colorScheme.error) }
+                }
+            }
         }
         if (isLoading) {
             item {
@@ -110,8 +255,8 @@ fun SearchWindow() {
         apiError?.let { message ->
             item { Text(message, color = MaterialTheme.colorScheme.error) }
         }
-        if (query.trim().isNotBlank() && !isLoading && apiError == null && results.isEmpty()) {
-            item { Text("No MusicBrainz results found.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (hasSearched && !isLoading && apiError == null && results.isEmpty()) {
+            item { Text("No results found.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         items(results, key = { "search-musicbrainz-${it.mbid}-${it.title}-${it.artist}" }) { album ->
             Card(modifier = Modifier.fillMaxWidth()) {

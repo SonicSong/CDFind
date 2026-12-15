@@ -20,6 +20,8 @@ Pomysł wziął się z własnej potrzeby: kupując płytę, często nie pamięta
 ### MVP
 
 - [x] Wyszukiwanie albumów w MusicBrainz (tytuł, artysta)
+- [x] Wyszukiwanie wydań po numerze katalogowym i kodzie kreskowym
+- [x] Skanowanie kodu kreskowego aparatem w osobnej karcie wyszukiwania
 - [x] Szczegóły albumu: okładka, rok, wydawca, tracklista
 - [x] Kolekcja i wishlista (osobne listy, ten sam model albumu)
 - [x] Przeniesienie albumu z wishlisty do kolekcji ("kupione")
@@ -28,11 +30,11 @@ Pomysł wziął się z własnej potrzeby: kupując płytę, często nie pamięta
 
 ### Planowane
 
-- [ ] Skan kodu kreskowego (CameraX + ML Kit) i wyszukiwanie po kodzie
+- [x] Skan kodu kreskowego (Google Code Scanner) i wyszukiwanie po kodzie
 - [ ] Synchronizacja i logowanie przez Firebase (Authentication + Firestore)
-- [ ] Statystyki: liczba albumów, podział na formaty, artyści, dekady
-- [ ] Sortowanie, filtrowanie i wyszukiwanie w kolekcji
-- [ ] Eksport / import kolekcji (CSV lub JSON)
+- [X] Statystyki: liczba albumów, podział na formaty, artyści, dekady
+- [X] Sortowanie, filtrowanie i wyszukiwanie w kolekcji
+- [X] Eksport / import kolekcji (CSV lub JSON)
 - [ ] Widżet "losowy album z kolekcji"
 
 ### Opcjonalnie
@@ -52,7 +54,7 @@ Pomysł wziął się z własnej potrzeby: kupując płytę, często nie pamięta
 | Sieć | Retrofit lub Ktor + kotlinx.serialization |
 | Obrazy | Coil |
 | DI | Hilt (opcjonalnie Koin) |
-| Kamera / skan | CameraX + ML Kit Barcode Scanning |
+| Kamera / skan | Google Code Scanner |
 | Zadania w tle | WorkManager |
 | Chmura | Firebase Authentication, Cloud Firestore |
 
@@ -99,7 +101,7 @@ Jeden album, dwa niezależne rodzaje wpisów: ten sam album może być najpierw 
 2. Uzupełnij `local.properties` (plik nie trafia do repozytorium):
 
    ```properties
-   MB_USER_AGENT=MusicShelf/0.1 (twoj@email.pl)
+   MB_USER_AGENT=MusicShelf/0.1 (mail@example.com)
    DISCOGS_TOKEN=...        # opcjonalnie
    ```
 

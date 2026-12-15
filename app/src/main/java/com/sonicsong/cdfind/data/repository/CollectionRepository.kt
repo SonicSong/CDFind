@@ -66,7 +66,8 @@ class CollectionRepository(
         title: String,
         artist: String,
         format: String,
-        condition: String
+        condition: String,
+        rating: Int
     ) {
         val album = database.albumDao().getAlbum(entry.albumId)
             ?: error("Album ${entry.albumId} no longer exists")
@@ -79,7 +80,7 @@ class CollectionRepository(
                 albumId = entry.albumId,
                 format = format,
                 condition = condition,
-                rating = entry.rating,
+                rating = rating.coerceIn(0, 5),
                 notes = entry.notes,
                 addedAt = entry.addedAt
             )
